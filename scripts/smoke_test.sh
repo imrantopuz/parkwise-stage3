@@ -86,7 +86,11 @@ fi
 
 if [[ -n "${MCP_URL}" && -n "${MCP_TOKEN}" ]]; then
   echo "MCP server (Stage 3):"
-  curl -fsS "${MCP_URL}/health"; echo
+  for i in $(seq 1 15); do  # the container may still be starting right after a deploy
+    if curl -fsS "${MCP_URL}/health"; then echo; break; fi
+    if [[ $i -eq 15 ]]; then echo "MCP server not reachable at ${MCP_URL} (docker logs parkwise-mcp)"; exit 1; fi
+    sleep 2
+  done
   CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${MCP_URL}/mcp" -H 'Content-Type: application/json' -d '{}')
   if [[ "${CODE}" != "401" ]]; then echo "MCP server accepted a call without a token (HTTP ${CODE})"; exit 1; fi
   echo "Call without a token refused (401)."

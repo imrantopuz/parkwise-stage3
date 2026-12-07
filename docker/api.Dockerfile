@@ -17,6 +17,9 @@ WORKDIR /app
 #    between builds, so a failed or repeated build does not download everything again.
 COPY pyproject.toml ./
 RUN python -c "import tomllib; d = tomllib.load(open('pyproject.toml', 'rb')); open('/tmp/requirements.txt', 'w').write('\n'.join(d['project']['dependencies']))"
+# Slow or flaky downloads (e.g. the spaCy model from GitHub) are retried instead of failing the build.
+ENV PIP_DEFAULT_TIMEOUT=120 \
+    PIP_RETRIES=10
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r /tmp/requirements.txt \
  && pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl

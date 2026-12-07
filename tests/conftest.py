@@ -122,7 +122,7 @@ def mcp_settings(tmp_path):
     from parkwise.mcp_server.config import McpServerSettings
 
     return McpServerSettings(_env_file=None, mcp_token=MCP_TOKEN, mcp_ledger_path=tmp_path / "mcp" / "reservations.txt",
-                             mcp_allowed_hosts=["testserver", "127.0.0.1:*", "localhost:*"], mcp_max_failed_auth=5)
+                             mcp_allowed_hosts="testserver,127.0.0.1:*,localhost:*", mcp_max_failed_auth=5)
 
 
 @pytest.fixture

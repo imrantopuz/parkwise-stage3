@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Pre-deploy check, run on every branch: start the freshly built API image next to a throwaway
 # Weaviate (same server version as Terraform deploys) and the MCP server (same image), run the smoke test
-# against it, including an approval that must reach the reservations file, clean up.
+# against it, including an approval that must reach the reservations file, clean up. The MCP container gets
+# the same settings as in Terraform (read-only, own volume, MCP_ALLOWED_HOSTS), so start-up problems show here.
 # Catches problems unit tests cannot see: missing packages in the image, a client/server version
 # mismatch, a crash at start-up. Needs no Ollama or API key (offline embeddings, LLM fallback).
 #
@@ -19,6 +20,7 @@ MCP_TOKEN="container-check-mcp-token"
 cleanup() {
   docker rm -f "${NAME}-api" "${NAME}-weaviate" "${NAME}-mcp" >/dev/null 2>&1 || true
   docker network rm "${NET}" >/dev/null 2>&1 || true
+  docker volume rm "${NAME}-mcp-data" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 cleanup
@@ -31,8 +33,9 @@ docker run -d --name "${NAME}-weaviate" --network "${NET}" --network-alias weavi
   "cr.weaviate.io/semitechnologies/weaviate:${WEAVIATE_VERSION}" \
   --host 0.0.0.0 --port 8080 --scheme http >/dev/null
 docker run -d --name "${NAME}-mcp" --network "${NET}" --network-alias mcp -p "127.0.0.1:${MCP_PORT}:8100" \
-  --read-only --tmpfs /tmp --no-healthcheck \
-  -e MCP_TOKEN="${MCP_TOKEN}" -e MCP_LEDGER_PATH=/tmp/reservations.txt -e PYTHONDONTWRITEBYTECODE=1 \
+  --read-only --tmpfs /tmp --no-healthcheck -v "${NAME}-mcp-data:/app/state" \
+  -e MCP_TOKEN="${MCP_TOKEN}" -e MCP_LEDGER_PATH=/app/state/reservations.txt -e PYTHONDONTWRITEBYTECODE=1 \
+  -e MCP_ALLOWED_HOSTS="mcp:8100,localhost:${MCP_PORT},127.0.0.1:${MCP_PORT}" \
   "parkwise-api:${TAG}" uvicorn parkwise.mcp_server.app:app --host 0.0.0.0 --port 8100 >/dev/null
 docker run -d --name "${NAME}-api" --network "${NET}" -p "127.0.0.1:${PORT}:8000" \
   -e VECTOR_BACKEND=weaviate -e WEAVIATE_HOST=weaviate -e EMBEDDINGS_PROVIDER=hashing \
@@ -49,5 +52,5 @@ if ! ADMIN_TOKEN=container-check MAILPIT_URL= MCP_URL="http://localhost:${MCP_PO
   exit 1
 fi
 echo "Reservations file in the MCP container:"
-docker exec "${NAME}-mcp" cat /tmp/reservations.txt
+docker exec "${NAME}-mcp" cat /app/state/reservations.txt
 echo "Container check passed."

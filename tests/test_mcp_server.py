@@ -65,5 +65,9 @@ def test_unknown_host_headers_are_refused(client):
 def test_server_refuses_to_start_without_a_strong_token(tmp_path):
     with pytest.raises(RuntimeError, match="MCP_TOKEN"):
         create_app(McpServerSettings(_env_file=None, mcp_token="short", mcp_ledger_path=tmp_path / "r.txt"))
-    s = McpServerSettings(_env_file=None, mcp_allowed_hosts="mcp:8100, localhost:*")
-    assert s.mcp_allowed_hosts == ["mcp:8100", "localhost:*"]
+
+def test_allowed_hosts_come_from_a_comma_separated_environment_variable(monkeypatch):
+    monkeypatch.setenv("MCP_ALLOWED_HOSTS", "mcp:8100, localhost:8100,127.0.0.1:8100")
+    assert McpServerSettings(_env_file=None).allowed_hosts == ["mcp:8100", "localhost:8100", "127.0.0.1:8100"]
+    monkeypatch.delenv("MCP_ALLOWED_HOSTS")
+    assert McpServerSettings(_env_file=None).allowed_hosts == ["localhost:*", "127.0.0.1:*", "mcp:*"]

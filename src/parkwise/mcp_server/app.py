@@ -96,7 +96,7 @@ def build_mcp(ledger: Ledger, settings: McpServerSettings) -> FastMCP:
         instructions="Records reservations of ParkWise Central after the administrator approved them.",
         stateless_http=True, json_response=True, max_request_body_size=settings.mcp_max_request_bytes,
         transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=True,
-                                                     allowed_hosts=settings.mcp_allowed_hosts, allowed_origins=[]),
+                                                     allowed_hosts=settings.allowed_hosts, allowed_origins=[]),
     )
 
     @mcp.tool(annotations=ToolAnnotations(title="Record a confirmed reservation", readOnlyHint=False,

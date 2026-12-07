@@ -4,7 +4,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MIN_TOKEN_LENGTH = 16
@@ -18,16 +18,16 @@ class McpServerSettings(BaseSettings):
     # a token of at least 16 characters.
     mcp_token: SecretStr | None = None
     mcp_ledger_path: Path = Path("state/reservations.txt")
-    # Host headers accepted (protection against DNS rebinding); "name:*" allows any port.
-    mcp_allowed_hosts: list[str] = Field(default=["localhost:*", "127.0.0.1:*", "mcp:*"])
+    # Host headers accepted (protection against DNS rebinding), comma-separated; "name:*" allows any port.
+    # A plain string on purpose: pydantic-settings would expect JSON for a list in an environment variable.
+    mcp_allowed_hosts: str = "localhost:*,127.0.0.1:*,mcp:*"
     mcp_max_request_bytes: int = 64 * 1024
     mcp_max_failed_auth: int = 10  # per client address and minute; more -> 429
     log_level: str = "INFO"
 
-    @field_validator("mcp_allowed_hosts", mode="before")
-    @classmethod
-    def _split(cls, v):
-        return [h.strip() for h in v.split(",") if h.strip()] if isinstance(v, str) else v
+    @property
+    def allowed_hosts(self) -> list[str]:
+        return [h.strip() for h in self.mcp_allowed_hosts.split(",") if h.strip()]
 
     def require_token(self) -> str:
         token = self.mcp_token.get_secret_value() if self.mcp_token else ""
